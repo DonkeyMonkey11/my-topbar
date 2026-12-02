@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+
+    <link rel="stylesheet" type="text/css" href="./styles.css?v=4" />
+
+    <script
+      src="https://unpkg.com/@babel/standalone@7.25.6/babel.min.js"
+      integrity="sha256-aS0B0wnsaDByLfE16h4MDCP1fQFccysd1YWOcV+gbBo="
+      crossorigin="anonymous"
+    ></script>
+  </head>
+  <body>
+    <div id="root"></div>
+
+    <script type="text/babel" data-type="module">
+      (async () => {
+        const rootEl = document.getElementById('root');
+        try {
+          const React = await import('https://esm.sh/react@18?dev');
+          const { createRoot } = await import('https://esm.sh/react-dom@18/client?dev');
+          const zebar = await import('https://esm.sh/zebar@3.3.1');
+          const { useState, useEffect } = React;
+
+          // Lista de cidades do relógio mundial.
+          const WORLD_CITIES = [
+            { code: 'SP',  name: 'São Paulo',  timeZone: 'America/Sao_Paulo' },
+            { code: 'NY',  name: 'Nova York',  timeZone: 'America/New_York' },
+            { code: 'LA',  name: 'Los Angeles', timeZone: 'America/Los_Angeles' },
+            { code: 'LON', name: 'Londres',    timeZone: 'Europe/London' },
+            { code: 'LIS', name: 'Lisboa',     timeZone: 'Europe/Lisbon' },
+            { code: 'PAR', name: 'Paris',      timeZone: 'Europe/Paris' },
+            { code: 'MIL', name: 'Milão',      timeZone: 'Europe/Rome' },
+            { code: 'BER', name: 'Berlim',     timeZone: 'Europe/Berlin' },
+            { code: 'MAD', name: 'Madri',      timeZone: 'Europe/Madrid' },
+            { code: 'MOS', name: 'Moscou',     timeZone: 'Europe/Moscow' },
+            { code: 'DXB', name: 'Dubai',      timeZone: 'Asia/Dubai' },
+            { code: 'BOM', name: 'Mumbai',     timeZone: 'Asia/Kolkata' },
+            { code: 'SHA', name: 'Xangai',     timeZone: 'Asia/Shanghai' },
+            { code: 'HKG', name: 'Hong Kong',  timeZone: 'Asia/Hong_Kong' },
+            { code: 'SIN', name: 'Singapura',  timeZone: 'Asia/Singapore' },
+            { code: 'TOK', name: 'Tóquio',     timeZone: 'Asia/Tokyo' },
+            { code: 'SEL', name: 'Seul',       timeZone: 'Asia/Seoul' },
+            { code: 'SYD', name: 'Sydney',     timeZone: 'Australia/Sydney' },
+          ];
+
+          function App() {
+            const [now, setNow] = useState(new Date());
+
+            useEffect(() => {
+              const id = setInterval(() => setNow(new Date()), 1000);
+              return () => clearInterval(id);
+            }, []);
+
+            // Fecha ao clicar fora ou pressionar Esc.
+            useEffect(() => {
+              let widget;
+              try { widget = zebar.currentWidget(); } catch (e) { return; }
+              let closed = false;
+              let ready = false;
+              const readyTimer = setTimeout(() => { ready = true; }, 400);
+              function closeSelf() {
+                if (closed || !ready) return;
+                closed = true;
+                widget.close().catch(() => {});
+              }
+              function handleKeyDown(e) {
+                if (e.key === 'Escape') { ready = true; closeSelf(); }
+              }
+              window.addEventListener('blur', closeSelf);
+              window.addEventListener('keydown', handleKeyDown);
+              let unlisten;
+              if (widget.tauriWindow && widget.tauriWindow.onFocusChanged) {
+                widget.tauriWindow
+                  .onFocusChanged(({ payload: focused }) => { if (!focused) closeSelf(); })
+                  .then(fn => { unlisten = fn; })
+                  .catch(() => {});
+              }
+              return () => {
+                clearTimeout(readyTimer);
+                window.removeEventListener('blur', closeSelf);
+                window.removeEventListener('keydown', handleKeyDown);
+                if (unlisten) unlisten();
+              };
+            }, []);
+
+            function formatTime(timeZone) {
+              try {
+                return new Intl.DateTimeFormat('pt-BR', {
+                  hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false, timeZone,
+                }).format(now);
+              } catch { return '--:--:--'; }
+            }
+
+            // Retorna true se for dia (6h–18h) no fuso informado.
+            function isDaytime(timeZone) {
+              try {
+                const h = parseInt(
+                  new Intl.DateTimeFormat('en-GB', { hour: '2-digit', hour12: false, timeZone }).format(now),
+                  10,
+                );
+                return h >= 6 && h < 18;
+              } catch { return true; }
+            }
+
+            return (
+              <div className="world-popup">
+                <div className="world-popup-title">Relógio mundial</div>
+                {WORLD_CITIES.map(c => (
+                  <div className="world-popup-row" key={c.code}>
+                    <i
+                      className={`nf world-popup-daynight ${
+                        isDaytime(c.timeZone)
+                          ? 'nf-weather-day_sunny'
+                          : 'nf-md-moon_waning_crescent'
+                      }`}
+                    ></i>
+                    <span className="world-popup-code">{c.code}</span>
+                    <span className="world-popup-name">{c.name}</span>
+                    <span className="world-popup-time">{formatTime(c.timeZone)}</span>
+                  </div>
+                ))}
+              </div>
+            );
+          }
+
+          createRoot(rootEl).render(<App />);
+        } catch (err) {
+          console.error('world-clock-popup failed to init', err);
+          rootEl.innerHTML =
+            '<pre style="color:#ff6b6b;background:#111;padding:10px;font-size:11px;' +
+            'white-space:pre-wrap;border-radius:8px;margin:0;">' +
+            String((err && err.stack) || err) + '</pre>';
+        }
+      })();
+    </script>
+  </body>
+</html>

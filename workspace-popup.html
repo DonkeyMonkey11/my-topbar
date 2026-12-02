@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+
+    <link rel="stylesheet" type="text/css" href="./styles.css?v=121" />
+
+    <script
+      src="https://unpkg.com/@babel/standalone@7.25.6/babel.min.js"
+      integrity="sha256-aS0B0wnsaDByLfE16h4MDCP1fQFccysd1YWOcV+gbBo="
+      crossorigin="anonymous"
+    ></script>
+  </head>
+  <body>
+    <div id="root"></div>
+
+    <script type="text/babel" data-type="module">
+      (async () => {
+        const rootEl = document.getElementById('root');
+        try {
+          const React = await import('https://esm.sh/react@18?dev');
+          const { createRoot } = await import('https://esm.sh/react-dom@18/client?dev');
+          const zebar = await import('https://esm.sh/zebar@3.3.1');
+          const { useState, useEffect } = React;
+
+          // Lê os dados gravados pelo with-glazewm.html via localStorage
+          // (widgets do mesmo pack compartilham o cache do navegador).
+          function readData() {
+            try {
+              const raw = localStorage.getItem('workspace-popup');
+              if (!raw) return { name: 'Workspace', windows: [] };
+              const d = JSON.parse(raw);
+              return {
+                name: d.name || 'Workspace',
+                windows: Array.isArray(d.windows) ? d.windows : [],
+              };
+            } catch {
+              return { name: 'Workspace', windows: [] };
+            }
+          }
+
+          function App() {
+            const [data, setData] = useState(readData);
+
+            // Atualiza se o usuário clicar em outro workspace enquanto aberto.
+            useEffect(() => {
+              const id = setInterval(() => setData(readData()), 500);
+              return () => clearInterval(id);
+            }, []);
+
+            // Fecha ao clicar fora ou pressionar Esc.
+            useEffect(() => {
+              let widget;
+              try { widget = zebar.currentWidget(); } catch (e) { return; }
+              let closed = false;
+              let ready = false;
+              const readyTimer = setTimeout(() => { ready = true; }, 400);
+              function closeSelf() {
+                if (closed || !ready) return;
+                closed = true;
+                widget.close().catch(() => {});
+              }
+              function handleKeyDown(e) {
+                if (e.key === 'Escape') { ready = true; closeSelf(); }
+              }
+              window.addEventListener('blur', closeSelf);
+              window.addEventListener('keydown', handleKeyDown);
+              let unlisten;
+              if (widget.tauriWindow && widget.tauriWindow.onFocusChanged) {
+                widget.tauriWindow
+                  .onFocusChanged(({ payload: focused }) => { if (!focused) closeSelf(); })
+                  .then(fn => { unlisten = fn; })
+                  .catch(() => {});
+              }
+              return () => {
+                clearTimeout(readyTimer);
+                window.removeEventListener('blur', closeSelf);
+                window.removeEventListener('keydown', handleKeyDown);
+                if (unlisten) unlisten();
+              };
+            }, []);
+
+            const windows = data.windows;
+
+            return (
+              <div className="workspace-popup">
+                <div className="workspace-popup-title">
+                  Workspace {data.name}
+                </div>
+                {windows.length === 0 ? (
+                  <div className="workspace-popup-empty">Nenhuma janela aberta</div>
+                ) : (
+                  windows.map((w, i) => (
+                    <div className="workspace-popup-row" key={i}>
+                      <span className="workspace-popup-name">
+                        {w.title || w.processName || 'Janela'}
+                      </span>
+                    </div>
+                  ))
+                )}
+              </div>
+            );
+          }
+
+          createRoot(rootEl).render(<App />);
+        } catch (err) {
+          console.error('workspace-popup failed to init', err);
+          rootEl.innerHTML =
+            '<pre style="color:#ff6b6b;background:#111;padding:10px;font-size:11px;' +
+            'white-space:pre-wrap;border-radius:8px;margin:0;">' +
+            String((err && err.stack) || err) + '</pre>';
+        }
+      })();
+    </script>
+  </body>
+</html>

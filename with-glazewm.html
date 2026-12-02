@@ -1,0 +1,758 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+
+    <!-- Custom styles. -->
+<link rel="stylesheet" type="text/css" href="./styles.css?v=121" />
+
+    <!-- Allows React to be run buildless via "text/babel" script below. -->
+    <script
+      src="https://unpkg.com/@babel/standalone@7.25.6/babel.min.js"
+      integrity="sha256-aS0B0wnsaDByLfE16h4MDCP1fQFccysd1YWOcV+gbBo="
+      crossorigin="anonymous"
+    ></script>
+  </head>
+  <body>
+    <div id="root"></div>
+
+    <script type="text/babel" data-type="module">
+      // Auto-reload ao acordar da suspensao
+      (() => {
+        let hiddenAt = null;
+        document.addEventListener('visibilitychange', () => {
+          if (document.visibilityState === 'hidden') {
+            hiddenAt = Date.now();
+          } else if (document.visibilityState === 'visible' && hiddenAt) {
+            if (Date.now() - hiddenAt > 15000) { // ficou oculto > 15s = suspensao
+              setTimeout(() => window.location.reload(), 5000);
+            }
+            hiddenAt = null;
+          }
+        });
+      })();
+
+      import React, {
+        useState,
+        useEffect,
+      } from 'https://esm.sh/react@18?dev';
+      import { createRoot } from 'https://esm.sh/react-dom@18/client?dev';
+      import * as zebar from 'https://esm.sh/zebar@3.3.1';
+
+      const providers = zebar.createProviderGroup({
+        audio: { type: 'audio' },
+        glazewm: { type: 'glazewm' },
+        cpu: { type: 'cpu' },
+        date: { type: 'date', formatting: 'EEEE', locale: 'pt-BR' },
+        dateFull: { type: 'date', formatting: 'd MMMM', locale: 'pt-BR' },
+        time: { type: 'date', formatting: 'HH:mm', locale: 'pt-BR' },
+        battery: { type: 'battery' },
+        memory: { type: 'memory' },
+        media: { type: 'media' },
+        weather: { type: 'weather', latitude: -23.5505, longitude: -46.6333, refreshInterval: 300000 },
+        network: { type: 'network' },
+      });
+
+      createRoot(document.getElementById('root')).render(<App />);
+
+      function App() {
+        // Ativa/desativa o gatinho animado (neko). Mude para true para reativar.
+        const SHOW_NEKO = false;
+        const [output, setOutput] = useState(providers.outputMap);
+        const [powerOpen, setPowerOpen] = useState(false);
+        const [focusedApp, setFocusedApp] = useState({ processName: '', title: '' });
+        const [browserTabs, setBrowserTabs] = useState([]);
+        const [cachedWeather, setCachedWeather] = useState(null);
+        const [hasUpdates, setHasUpdates] = useState(false);
+        const [now, setNow] = useState(new Date());
+        const [showFullDate, setShowFullDate] = useState(false);
+        const [showDegrees, setShowDegrees] = useState(false);
+
+        // Relógio mundial (estilo Elsewhen do Omarchy). Edite a lista para
+        // trocar as cidades. `code` é o rótulo curto exibido na barra.
+        const WORLD_CITIES = [
+          { code: 'NY',  timeZone: 'America/New_York' },
+          { code: 'LON', timeZone: 'Europe/London' },
+          { code: 'TOK', timeZone: 'Asia/Tokyo' },
+        ];
+
+        useEffect(() => {
+          providers.onOutput(() => setOutput(providers.outputMap));
+        }, []);
+
+        useEffect(() => {
+          if (output.weather) setCachedWeather(output.weather);
+        }, [output.weather]);
+
+        // Atualiza o relógio mundial a cada 30s.
+        useEffect(() => {
+          const id = setInterval(() => setNow(new Date()), 30000);
+          return () => clearInterval(id);
+        }, []);
+
+        // Fallback: busca direta a Open-Meteo caso o provider nativo nao emita
+        // (ex.: primeira chamada falha no boot apos queda de energia, antes da rede).
+        useEffect(() => {
+          let cancelled = false;
+          const url = 'https://api.open-meteo.com/v1/forecast?latitude=-23.5505&longitude=-46.6333&current_weather=true&daily=sunset,sunrise&timezone=auto&temperature_unit=celsius';
+          function loadWeatherFallback() {
+            if (cancelled) return;
+            fetch(url)
+              .then(r => r.json())
+              .then(d => {
+                if (cancelled || !d?.current_weather) return;
+                const cw = d.current_weather;
+                const isDay = cw.is_day === 1;
+                setCachedWeather({
+                  isDaytime: isDay,
+                  status: weatherCodeToStatus(cw.weathercode, isDay),
+                  celsiusTemp: cw.temperature,
+                  fahrenheitTemp: cw.temperature * 9 / 5 + 32,
+                  windSpeed: cw.windspeed,
+                });
+              })
+              .catch(() => {});
+          }
+          loadWeatherFallback();
+          const id = setInterval(loadWeatherFallback, 300000); // 5 min
+          return () => { cancelled = true; clearInterval(id); };
+        }, []);
+
+        useEffect(() => {
+          function checkUpdates() {
+            fetch('http://localhost:6127/?ts=' + Date.now())
+              .then(r => r.json())
+              .then(d => setHasUpdates(!!d.hasUpdates))
+              .catch(() => {});
+          }
+          checkUpdates();
+          const id = setInterval(checkUpdates, 60000); // 1 min
+          return () => clearInterval(id);
+        }, []);
+
+        useEffect(() => {
+          let ws, timer;
+          function connect() {
+            ws = new WebSocket('ws://localhost:6123');
+            ws.onopen = () => {
+              ws.send('query focused');
+              timer = setInterval(() => { if (ws.readyState === 1) ws.send('query focused'); }, 600);
+            };
+            ws.onmessage = (e) => {
+              try {
+                const m = JSON.parse(e.data);
+                if (m.data?.focused) {
+                  setFocusedApp({ processName: m.data.focused.processName || '', title: m.data.focused.title || '' });
+                }
+              } catch {}
+            };
+            ws.onclose = () => { clearInterval(timer); setTimeout(connect, 2000); };
+            ws.onerror = () => {};
+          }
+          connect();
+          return () => { clearInterval(timer); ws?.close(); };
+        }, []);
+
+        // Abas do navegador (URL + titulo) via tab-info-server (CDP do Brave).
+        useEffect(() => {
+          let cancelled = false;
+          function pollTabs() {
+            fetch('http://localhost:6128/tabs?live=1', { cache: 'no-store' })
+              .then(r => r.json())
+              .then(d => { if (!cancelled) setBrowserTabs(d.tabs || []); })
+              .catch(() => {});
+          }
+          pollTabs();
+          const id = setInterval(pollTabs, 1000);
+          return () => { cancelled = true; clearInterval(id); };
+        }, []);
+
+        function getVisualizerColor(sessionId) {
+          const id = (sessionId || '').toLowerCase();
+          if (id.includes('spotify'))                    return '#1db954'; // verde Spotify
+          if (id.includes('brave'))                      return '#fb542b'; // laranja Brave
+          if (id.includes('zen'))                        return '#ea4335'; // vermelho Zen
+          if (id.includes('firefox'))                    return '#ff7139'; // laranja Firefox
+          if (id.includes('edge'))                       return '#0078d4'; // azul Edge
+          if (id.includes('youtube'))                    return '#ff0000'; // vermelho YouTube
+          if (id.includes('vlc'))                        return '#ff8800'; // laranja VLC
+          return 'rgba(115, 130, 175, 0.95)';                              // cor padrão
+        }
+
+        function getUsageColor(usage) {
+          if (usage > 85) return '#f5b8c8';
+          if (usage > 50) return '#fbecc4';
+          return '#c0ecc0';
+        }
+
+        // Formata a hora de uma cidade no fuso informado (ex.: '09:30').
+        function formatWorldTime(timeZone) {
+          try {
+            return new Intl.DateTimeFormat('pt-BR', {
+              hour: '2-digit',
+              minute: '2-digit',
+              hour12: false,
+              timeZone,
+            }).format(now);
+          } catch {
+            return '--:--';
+          }
+        }
+
+        const domainMap = {
+          'gta6route.com': 'gta6 route',
+          'doctormouse.com.br': 'Doctor Mouse',
+          'upgradestore.com.br': 'Upgrade Store',
+          'uhk.io': 'Ultimate Hacking Keyboard',
+          'unikeyboards.com': 'Unikeys',
+        };
+
+        function normalizeTitle(s) {
+          return (s || '')
+            .toLowerCase()
+            .replace(/&amp;/g, '&')
+            .replace(/&lt;/g, '<')
+            .replace(/&gt;/g, '>')
+            .replace(/&quot;/g, '"')
+            .replace(/&#39;/g, "'")
+            .replace(/\s*[-—–|]\s*(brave|google chrome|chrome|firefox|microsoft edge|edge|zen|opera|vivaldi|browser)$/i, '')
+            .trim();
+        }
+
+        function mapDomain(domain) {
+          if (!domain) return '';
+          if (/(^|\.)reddit\.com$/i.test(domain)) return 'Reddit';
+          return domainMap[domain] || domainMap[domain.replace(/^www\./, '')] || '';
+        }
+
+        function findTabByTitle(tabs, title) {
+          if (!tabs || !tabs.length || !title) return null;
+          const nt = normalizeTitle(title);
+          if (!nt) return null;
+          let tab = tabs.find(x => normalizeTitle(x.title) === nt);
+          if (tab) return tab;
+          tab = tabs.find(x => {
+            const a = normalizeTitle(x.title);
+            return a && (a.includes(nt) || nt.includes(a));
+          });
+          return tab || null;
+        }
+
+        function getAppName(processName, title, tabs) {
+          const proc = (processName || '').toLowerCase();
+          const t = title || '';
+          const browsers = ['chrome','brave','firefox','msedge','zen','opera','vivaldi'];
+          const isBrowser = browsers.some(b => proc.includes(b));
+
+          // 1) Detecta o site pelo dominio (via abas expostas pelo CDP).
+          if (isBrowser && tabs && tabs.length) {
+            const tab = findTabByTitle(tabs, t);
+            if (tab && tab.domain) {
+              const byDomain = mapDomain(tab.domain);
+              if (byDomain) return byDomain;
+            }
+          }
+          // Zen Browser: mostrar 'Zen Browser' em todas as abas, independente do site
+          if (proc.includes('zen')) return 'Zen Browser';
+          if (isBrowser && /\breddit\b/i.test(t)) return 'Reddit';
+          // PDF: exibir apenas 'PDF' (arquivo .pdf aberto em navegador ou leitor)
+          if (/\.pdf\b/i.test(t)) return 'PDF';
+          // Detectar sites pelo título (antes do parse geral)
+          const sites = [
+            ['GTA6 Route', 'gta6 route'], ['GTA 6 Route', 'gta6 route'],
+            ['gta6route.com', 'gta6 route'], ['Mapa interativo do GTA 6', 'gta6 route'],
+            // Redes sociais / comunicação
+            ['YouTube', 'YouTube'], ['Twitter', 'Twitter'], ['Instagram', 'Instagram'],
+            ['Telegram', 'Telegram'], ['/ X', 'X'], ['Substack', 'Substack'],
+            // Email / produtividade
+            ['Tuta', 'Tuta Mail'], ['Gmail', 'Gmail'], ['Proton Mail', 'Proton Mail'],
+            ['NotebookLM', 'NotebookLM'], ['Claude', 'Claude'], ['OpenRouter', 'OpenRouter'],
+            // Entretenimento
+            ['Twitch', 'Twitch'], ['Netflix', 'Netflix'], ['Spotify', 'Spotify'],
+            // Ferramentas
+            ['DuckDuckGo', 'DuckDuckGo'], ['DeepL', 'DeepL'],
+            ['Practice', 'KeyBr'], ['Monkeytype', 'MonkeyType'],
+            ['10.77.77.1', 'Sophos Firewall'],
+            // Compras / finanças
+            ['OneDrive', 'OneDrive'],
+            ['Mercado Livre', 'Mercado Livre'], ['MercadoLivre', 'Mercado Livre'],
+            ['mercadolivre', 'Mercado Livre'], ['meli', 'Mercado Livre'],
+            ['Amazon', 'Amazon'], ['amazon.com', 'Amazon'],
+            ['Pichau', 'Pichau'], ['pichau', 'Pichau'],
+            ['AliExpress', 'AliExpress'], ['Aliexpress', 'AliExpress'], ['aliexpress', 'AliExpress'],
+            ['Hotmart', 'Hotmart'], ['Nutror', 'Nutror'], ['Avenue', 'Avenue'],
+            ['Usado, Seminovo ou Novo', 'WebMotors'], ['Ofertas em', 'WebMotors'], ['WebMotors', 'WebMotors'], ['webmotors', 'WebMotors'],
+            ['Keychron', 'Keychron'], ['keychron', 'Keychron'],
+            ['Ricardo Almeida', 'Ricardo Almeida'], ['ricardo almeida', 'Ricardo Almeida'],
+            // Upgrade Store
+            ['Upgrade Store', 'Upgrade Store'], ['upgradestore', 'Upgrade Store'], ['UpgradeStore', 'Upgrade Store'],
+            // Ultimate Hacking Keyboard
+            ['Ultimate Hacking Keyboard', 'Ultimate Hacking Keyboard'], ['uhk.io', 'Ultimate Hacking Keyboard'], ['UHK', 'Ultimate Hacking Keyboard'],
+            // Doctor Mouse
+            ['Doctor Mouse', 'Doctor Mouse'], ['doctormouse', 'Doctor Mouse'], ['DoctorMouse', 'Doctor Mouse'],
+            // Cripto / Bitcoin
+            ['Area Bitcoin', 'Area Bitcoin'], ['AreaBitcoin', 'Area Bitcoin'],
+            ['Bitcoin BR', 'Bitcoin BR'], ['BitcoinBR', 'Bitcoin BR'],
+            ['F2Pool', 'F2Pool'], ['f2pool', 'F2Pool'],
+            ['mempool', 'Mempool'], ['Mempool', 'Mempool'],
+            // Visit Japan Web
+            ['Visit Japan', 'Visit Japan'], ['visit japan', 'Visit Japan'], ['VJW', 'Visit Japan'],
+            // Sanutrin
+            ['Sanutrin', 'Sanutrin'], ['sanutrin', 'Sanutrin'],
+            // Scuola Montale
+            ['Montale', 'Scuola Montale'], ['montale', 'Scuola Montale'],
+            // GitHub
+            ['GitHub', 'GitHub'], ['github', 'GitHub'],
+            // Nespresso
+            ['Nespresso', 'Nespresso'], ['nespresso', 'Nespresso'],
+            // OLX
+            ['OLX', 'OLX'], ['olx', 'OLX'],
+            // Kabum
+            ['KaBuM', 'Kabum'], ['kabum', 'Kabum'], ['Kabum', 'Kabum'],
+            // Ikarus Craft
+            ['Ikarus', 'Ikarus'], ['ikarus', 'Ikarus'], ['ikaruscraft', 'Ikarus'],
+            // Grid Studio
+            ['Grid Studio', 'Grid Studio'], ['grid studio', 'Grid Studio'],
+            // Kinesis (kinesis-ergo.com) - nomes de produtos e marca no título
+            ['Kinesis', 'Kinesis'], ['kinesis', 'Kinesis'],
+            ['Advantage360', 'Kinesis'], ['Advantage 360', 'Kinesis'],
+            ['Freestyle2', 'Kinesis'], ['Freestyle Edge', 'Kinesis'],
+            ['mWave', 'Kinesis'], ['DXT Mouse', 'Kinesis'], ['Keypad LP', 'Kinesis'],
+            // Mode Designs (modedesigns.com) - home e configuradores de produtos
+            ['Mode Designs', 'Mode'], ['Build Your', 'Mode'],
+            ['Encore', 'Mode'], ['Sonnet', 'Mode'], ['Tempo', 'Mode'],
+            ['Envoy', 'Mode'], ['Eighty', 'Mode'], ['Loop', 'Mode'],
+          ];
+          if (isBrowser) {
+            for (const [kw, name] of sites) if (t.includes(kw)) return name;
+          }
+          // Apps nativos
+          // Explorer: extrai nome da pasta atual do título
+          if (proc.includes('explorer')) {
+            const parts = t.split('\u2013').map(s => s.trim());
+            const folderName = parts[0] || 'Explorador';
+            // Pastas do OneDrive
+            const oneDriveFolders = ['Donkey', 'Pessoal', 'Cofre Pessoal', 'OneDrive'];
+            if (oneDriveFolders.some(f => folderName.includes(f))) return 'OneDrive';
+            return folderName;
+          }
+          const map = { 'code':'VS Code','discord':'Discord','spotify':'Spotify','whatsapp':'WhatsApp',
+            'slack':'Slack','windowsterminal':'Terminal','hyper':'Hyper','warp':'Warp',
+            'zoom':'Zoom','teams':'Teams','figma':'Figma',
+            'telegram':'Telegram','signal':'Signal','notion':'Notion','obsidian':'Obsidian',
+            'tuta':'Tuta Mail',
+            'postman':'Postman','insomnia':'Insomnia','gimp':'GIMP','vlc':'VLC',
+            'cmd':'Prompt de Comando',
+            'winword':'Word','excel':'Excel' };
+          for (const [k,v] of Object.entries(map)) if (proc.includes(k)) return v;
+          // Navegador genérico: extrai título da página
+          if (isBrowser) {
+            const tLower = t.trim().toLowerCase();
+            const browserNames = { chrome: 'Chrome', brave: 'Brave', firefox: 'Firefox', msedge: 'Edge', zen: 'Zen', opera: 'Opera', vivaldi: 'Vivaldi' };
+            const browserName = browserNames[browsers.find(b => proc.includes(b))];
+            // Nova guia/aba vazia: mostrar o nome do navegador em vez de 'Nova guia'/'New Tab'.
+            const emptyTabs = ['nova guia', 'nova aba', 'new tab', 'nova guia anônima', 'nova aba anônima', 'nova guia de navegação anônima', 'new private tab', 'private tab', 'incognito tab'];
+            const baseTitle = tLower.split(' - ')[0].trim();
+            if (!tLower || emptyTabs.includes(tLower) || emptyTabs.includes(baseTitle)) {
+              return browserName || 'Navegador';
+            }
+            const parts = t.split(' - ');
+            return parts.length > 1 ? parts.slice(0, -1).join(' - ') : t.split(' | ')[0];
+          }
+          return t.split(' - ')[0].slice(0, 30) || processName?.replace(/\.exe$/i,'') || '';
+        }
+
+        // Seleciona a sessão de mídia a exibir, ignorando apps que poluem o
+        // SMTC sem tocar nada (ex.: WhatsApp Desktop registra 'WhatsApp').
+        function getMediaSession(media) {
+          if (!media) return null;
+          const sessions = (media.allSessions || []).filter(
+            s => s && s.sessionId && !/whatsapp/i.test(s.sessionId),
+          );
+          if (sessions.length === 0) return null;
+          return sessions.find(s => s.isPlaying)
+            || sessions.find(s => s.isCurrentSession)
+            || sessions[0];
+        }
+
+        function runPower(command) {
+          output.glazewm?.runCommand(command);
+          setPowerOpen(false);
+        }
+
+        // Get icon to show for current output volume/mute status.
+        function getVolumeIcon(device) {
+          if (!device || device.isMuted || device.volume === 0) {
+            return <i className="nf nf-md-headphones_off"></i>;
+          }
+          return <i className="nf nf-md-headphones"></i>;
+        }
+
+        // Get icon to show for how much of the battery is charged.
+        function getBatteryIcon(batteryOutput) {
+          if (batteryOutput.chargePercent > 90)
+            return <i className="nf nf-fa-battery_4"></i>;
+          if (batteryOutput.chargePercent > 70)
+            return <i className="nf nf-fa-battery_3"></i>;
+          if (batteryOutput.chargePercent > 40)
+            return <i className="nf nf-fa-battery_2"></i>;
+          if (batteryOutput.chargePercent > 20)
+            return <i className="nf nf-fa-battery_1"></i>;
+          return <i className="nf nf-fa-battery_0"></i>;
+        }
+
+        // Mapeia weathercode da Open-Meteo para status (mesma logica do provider).
+        function weatherCodeToStatus(code, isDay) {
+          const suffix = isDay ? 'day' : 'night';
+          if (code === 0) return `clear_${suffix}`;
+          if (code <= 50) return `cloudy_${suffix}`;
+          if (code <= 62) return `light_rain_${suffix}`;
+          if (code <= 70) return `heavy_rain_${suffix}`;
+          if (code <= 79) return `snow_${suffix}`;
+          if (code <= 84) return `heavy_rain_${suffix}`;
+          if (code <= 94) return `snow_${suffix}`;
+          return `thunder_${suffix}`;
+        }
+
+        // Weather icon from Zebar weather provider status.
+        function getWeatherIcon(status, isDay) {
+          const base = (status || '').replace(/_(day|night)$/, '');
+          let icon, color;
+          switch (base) {
+            case 'thunder':
+              icon = 'nf-md-weather_lightning'; color = '#f9e2af'; break;
+            case 'snow':
+              icon = 'nf-md-weather_snowy'; color = '#cdd6f4'; break;
+            case 'heavy_rain':
+              icon = 'nf-md-weather_pouring'; color = '#89dceb'; break;
+            case 'light_rain':
+              icon = 'nf-md-weather_rainy'; color = '#89dceb'; break;
+            case 'cloudy':
+              icon = isDay ? 'nf-md-weather_partly_cloudy' : 'nf-md-weather_cloudy';
+              color = '#a6adc8'; break;
+            case 'clear':
+              icon = isDay ? 'nf-weather-day_sunny' : 'nf-md-moon_waning_crescent';
+              color = isDay ? '#f9e2af' : '#fff'; break;
+            default:
+              icon = isDay ? 'nf-weather-day_sunny' : 'nf-md-moon_waning_crescent';
+              color = isDay ? '#f9e2af' : '#fff'; break;
+          }
+          return <i className={`nf ${icon}${icon.includes('moon') ? ' weather-moon' : ''}`} style={{ color }}></i>;
+        }
+
+        // Coleta recursivamente as janelas (Window) dentro de um workspace,
+        // descendo pelos split containers.
+        function getWorkspaceWindows(workspace) {
+          const out = [];
+          function walk(children) {
+            for (const c of children || []) {
+              if (c.processName) out.push(c);
+              else if (c.children) walk(c.children);
+            }
+          }
+          walk(workspace.children);
+          return out;
+        }
+
+        return (
+          <div className="app">
+            <div className="left">
+              <i
+                className="pacman nf nf-md-pac_man"
+                title="Configurações"
+                onClick={() => output.glazewm?.runCommand('shell-exec ms-settings:')}
+                style={{ cursor: 'pointer' }}
+              ></i>
+              {output.glazewm && (() => {
+                const allWorkspaces = output.glazewm.currentWorkspaces;
+                // 5 workspaces fixos (estilo Omarchy) + extras dinâmicos (6, 7, 8...).
+                const FIXED_COUNT = 5;
+                const fixed = Array.from({ length: FIXED_COUNT }, (_, i) => {
+                  const name = String(i + 1);
+                  const ws = allWorkspaces.find(w => w.name === name);
+                  return ws || { name, displayName: name, hasFocus: false, isDisplayed: false, children: [] };
+                });
+                const extras = allWorkspaces
+                  .filter(w => !fixed.some(f => f.name === w.name))
+                  .sort((a, b) => Number(a.name) - Number(b.name));
+                const workspaces = [...fixed, ...extras];
+                // Navegação por scroll (estilo Omarchy): próximo/anterior workspace.
+                const handleWorkspaceScroll = (e) => {
+                  if (!allWorkspaces?.length) return;
+                  const focusedIdx = allWorkspaces.findIndex(w => w.hasFocus);
+                  const delta = e.deltaY < 0 ? -1 : 1;
+                  const next = allWorkspaces[(focusedIdx + delta + allWorkspaces.length) % allWorkspaces.length];
+                  if (next) output.glazewm.runCommand(`focus --workspace ${next.name}`);
+                };
+                return (
+                <div className="workspaces" onWheel={handleWorkspaceScroll}>
+                  {workspaces.map(workspace => {
+                    const windows = getWorkspaceWindows(workspace);
+                    const hasWindows = windows.length > 0;
+                    const label = workspace.displayName ?? workspace.name;
+                    return (
+                      <button
+                        className={`workspace ${workspace.hasFocus ? 'focused' : ''} ${workspace.isDisplayed && 'displayed'} ${hasWindows ? 'occupied' : 'empty'}`}
+                        onClick={() => output.glazewm.runCommand(`focus --workspace ${workspace.name}`)}
+                        title={windows.map(w => w.title || w.processName).filter(Boolean).join(' · ') || label}
+                        key={workspace.name}
+                      >
+                        {!workspace.hasFocus && <span className="ws-num">{workspace.name}</span>}
+                      </button>
+                    );
+                  })}
+                </div>
+                );
+              })()}
+              {output.media && (() => {
+                const session = getMediaSession(output.media);
+                if (!session || !session.title) return null;
+                return (
+                  <div
+                    className="media"
+                    onClick={() => output.media.togglePlayPause({ sessionId: session.sessionId })}
+                    title="Play/Pause"
+                  >
+                    <div
+                      className={`visualizer ${session.isPlaying ? 'playing' : 'paused'}`}
+                      style={{ '--viz-color': getVisualizerColor(session.sessionId) }}
+                    >
+                      <span></span><span></span><span></span><span></span><span></span><span></span>
+                    </div>
+                    <span className="media-text">
+                      {session.title}
+                      {session.artist
+                        ? ` — ${session.artist}`
+                        : ''}
+                    </span>
+                  </div>
+                );
+              })()}
+            </div>
+
+            <div className="center">
+              <div className="center-left-group">
+                <span
+                  className="date-text"
+                  title="Ver data"
+                  onClick={() => setShowFullDate(v => !v)}
+                >
+                  {showFullDate
+                    ? output.dateFull?.formatted
+                    : output.date?.formatted?.replace('-feira', '')}
+                </span>
+              </div>
+              <div className="center-right-group">
+                <span className="time-block">{output.time?.formatted}</span>
+                <span
+                  className="world-clock"
+                  title="Relógio mundial"
+                  onClick={() => zebar.startWidgetPreset('world-clock-popup', 'default')}
+                >
+                  <i className="nf nf-md-earth"></i>
+                </span>
+                {(output.weather || cachedWeather) && (() => {
+                  const w = output.weather || cachedWeather;
+                  const isDayNow = w.isDaytime ?? true;
+                  return (
+                    <span
+                      className="center-weather"
+                      title="Temperatura"
+                      onClick={() => setShowDegrees(v => !v)}
+                    >
+                      {getWeatherIcon(w.status, isDayNow)}
+                      {showDegrees && <span>{Math.round(w.celsiusTemp)}°C</span>}
+                    </span>
+                  );
+                })()}
+              </div>
+            </div>
+
+            <div className="right">
+              {output.glazewm && (
+                <button
+                  className={`tiling-direction nf ${
+                    output.glazewm.tilingDirection === 'horizontal'
+                      ? 'nf-md-swap_horizontal'
+                      : 'nf-md-swap_vertical'
+                  }`}
+                  onClick={() =>
+                    output.glazewm.runCommand('toggle-tiling-direction')
+                  }
+                ></button>
+              )}
+
+              {output.glazewm && (
+                <>
+                  {output.glazewm.isPaused && (
+                    <button
+                      className="paused-button"
+                      onClick={() =>
+                        output.glazewm.runCommand('wm-toggle-pause')
+                      }
+                    >
+                      PAUSED
+                    </button>
+                  )}
+                  {output.glazewm.bindingModes.map(bindingMode => (
+                    <button
+                      className="binding-mode"
+                      key={bindingMode.name}
+                      onClick={() =>
+                        output.glazewm.runCommand(
+                          `wm-disable-binding-mode --name ${bindingMode.name}`,
+                        )
+                      }
+                    >
+                      {bindingMode.displayName ?? bindingMode.name}
+                    </button>
+                  ))}
+                </>
+              )}
+
+              <div
+                className="agents"
+                title="OpenBot"
+                onClick={() => output.glazewm?.runCommand('shell-exec C:\\Users\\Rodrigo\\AppData\\Local\\Programs\\OpenBot\\OpenBot.exe')}
+                style={{ cursor: 'pointer' }}
+              >
+                <i className="nf nf-md-robot"></i>
+              </div>
+
+              {(output.cpu || output.memory) && (
+                <div
+                  className="sys-usage"
+                  title={`CPU: ${Math.round(output.cpu?.usage ?? 0)}% · Memória: ${Math.round(output.memory?.usage ?? 0)}%`}
+                >
+                  {output.cpu && <span style={{ color: getUsageColor(output.cpu.usage) }}>CPU {Math.round(output.cpu.usage)}%</span>}
+                  {output.cpu && output.memory && <span className="sys-dot">·</span>}
+                  {output.memory && <span style={{ color: getUsageColor(output.memory.usage) }}>MEM {Math.round(output.memory.usage)}%</span>}
+                </div>
+              )}
+
+              <div
+                className="bluetooth"
+                title="Bluetooth"
+                onClick={() => output.glazewm?.runCommand('shell-exec ms-settings:bluetooth')}
+                style={{ cursor: 'pointer' }}
+              >
+                <i className="nf nf-md-bluetooth"></i>
+              </div>
+
+              {output.network && (() => {
+                const gw = output.network.defaultGateway;
+                const iface = output.network.defaultInterface;
+                const isWifi = iface?.type === 'wifi';
+                const label = gw?.ssid || iface?.friendlyName || iface?.name || 'Rede';
+                return (
+                  <div
+                    className="network"
+                    title={label}
+                    onClick={() => output.glazewm?.runCommand('shell-exec ms-settings:network')}
+                    style={{ cursor: 'pointer' }}
+                  >
+                    <i className={`nf ${isWifi ? 'nf-md-wifi' : 'nf-md-ethernet'}`}></i>
+                  </div>
+                );
+              })()}
+
+              {output.audio && (
+                <div
+                  className="volume"
+                  title={`Volume: ${output.audio.defaultPlaybackDevice?.volume ?? 0}% — clique para mutar, role para ajustar`}
+                  onClick={() => {
+                    const device = output.audio.defaultPlaybackDevice;
+                    if (device) output.audio.setMute(!device.isMuted);
+                  }}
+                  onWheel={(e) => {
+                    const device = output.audio.defaultPlaybackDevice;
+                    if (!device) return;
+                    const delta = e.deltaY < 0 ? 5 : -5;
+                    const newVolume = Math.max(0, Math.min(100, device.volume + delta));
+                    output.audio
+                      .setVolume(newVolume, { deviceId: device.deviceId })
+                      .catch(err => console.error('setVolume failed', err));
+                  }}
+                  style={{ cursor: 'pointer' }}
+                >
+                  {getVolumeIcon(output.audio.defaultPlaybackDevice)}
+                </div>
+              )}
+
+              <div
+                className="update-bell"
+                title={hasUpdates ? 'Atualizações pendentes' : 'Sistema atualizado'}
+                onClick={() => {
+                  output.glazewm?.runCommand('shell-exec ms-settings:windowsupdate');
+                  fetch('http://localhost:6127/refresh').catch(() => {});
+                }}
+              >
+                <i
+                  className="nf nf-md-bell"
+                  style={{
+                    fontSize: 'var(--icon-size)',
+                    color: 'var(--icon-color-dark)',
+                    marginRight: 0
+                  }}
+                ></i>
+                {hasUpdates && <span className="update-dot"></span>}
+              </div>
+
+              <div className="power">
+                {powerOpen && (
+                  <>
+                    <button
+                      className="power-action"
+                      title="Bloquear"
+                      onClick={() =>
+                        runPower(
+                          'shell-exec rundll32.exe user32.dll,LockWorkStation',
+                        )
+                      }
+                    >
+                      <i className="nf nf-md-lock"></i>
+                    </button>
+                    <button
+                      className="power-action"
+                      title="Suspender"
+                      onClick={() =>
+                        runPower(
+                          'shell-exec rundll32.exe powrprof.dll,SetSuspendState 0,1,0',
+                        )
+                      }
+                    >
+                      <i className="nf nf-md-power_sleep"></i>
+                    </button>
+                    <button
+                      className="power-action"
+                      title="Reiniciar"
+                      onClick={() => runPower('shell-exec shutdown /r /t 0')}
+                    >
+                      <i className="nf nf-md-restart"></i>
+                    </button>
+                    <button
+                      className="power-action"
+                      title="Desligar"
+                      onClick={() => runPower('shell-exec shutdown /s /t 0')}
+                    >
+                      <i className="nf nf-md-power_standby"></i>
+                    </button>
+                  </>
+                )}
+                <button
+                  className={`power-action power-toggle ${powerOpen ? 'open' : ''}`}
+                  title="Energia"
+                  onClick={() => setPowerOpen(!powerOpen)}
+                >
+                  <i className="nf nf-md-power"></i>
+                </button>
+              </div>
+
+            </div>
+          </div>
+        );
+      }
+    </script>
+  </body>
+</html>
