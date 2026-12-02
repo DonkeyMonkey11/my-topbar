@@ -502,7 +502,7 @@ body,
 .tiling-direction {
   background: transparent;
   padding: 0;
-  font-size: var(--icon-size);
+  font-size: calc(var(--icon-size) * 1.15);
 }
 
 .cpu,
@@ -531,7 +531,7 @@ body,
 .bluetooth i,
 .volume i {
   color: var(--icon-color-dark);
-  font-size: var(--icon-size);
+  font-size: calc(var(--icon-size) * 1.15);
 }
 
 .systray {
@@ -556,7 +556,7 @@ body,
 
 .agents i,
 .network i {
-  font-size: var(--icon-size);
+  font-size: calc(var(--icon-size) * 1.15);
   color: var(--icon-color-dark);
 }
 
@@ -859,7 +859,7 @@ body,
 
 .power-action i {
   margin: 0;
-  font-size: calc(var(--icon-size) * 1.2);
+  font-size: calc(var(--icon-size) * 1.35);
 }
 
 .power-action:hover i {
