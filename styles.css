@@ -867,13 +867,13 @@ body,
 }
 
 .power-toggle i {
-  color: rgba(203 166 247 / 55%);
+  color: rgba(167 139 250 / 55%);
   transition: all 0.2s ease;
 }
 
 .power-toggle:hover i {
-  color: #cba6f7;
-  filter: drop-shadow(0 0 8px rgba(203 166 247 / 70%));
+  color: #a78bfa;
+  filter: drop-shadow(0 0 8px rgba(167 139 250 / 70%));
 }
 
 .window-title {
