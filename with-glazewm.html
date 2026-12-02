@@ -169,15 +169,8 @@
         }, []);
 
         function getVisualizerColor(sessionId) {
-          const id = (sessionId || '').toLowerCase();
-          if (id.includes('spotify'))                    return '#1db954'; // verde Spotify
-          if (id.includes('brave'))                      return '#fb542b'; // laranja Brave
-          if (id.includes('zen'))                        return '#ea4335'; // vermelho Zen
-          if (id.includes('firefox'))                    return '#ff7139'; // laranja Firefox
-          if (id.includes('edge'))                       return '#0078d4'; // azul Edge
-          if (id.includes('youtube'))                    return '#ff0000'; // vermelho YouTube
-          if (id.includes('vlc'))                        return '#ff8800'; // laranja VLC
-          return 'rgba(115, 130, 175, 0.95)';                              // cor padrão
+          // Roxo (mauve) do botão de energia, para harmonizar com a barra.
+          return '#a78bfa';
         }
 
         function getUsageColor(usage) {
