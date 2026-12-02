@@ -384,7 +384,7 @@ body,
 }
 
 .pacman {
-  font-size: calc(var(--icon-size) * 1.2);
+  font-size: calc(var(--icon-size) * 1.35);
   color: #f9e2af;
   filter: drop-shadow(0 0 8px rgba(249 226 175 / 70%));
   transition: all 0.25s ease;
@@ -651,7 +651,7 @@ body,
   display: flex;
   align-items: center;
   gap: 4px;
-  font-size: var(--text-size);
+  font-size: calc(var(--text-size) - 1px);
   font-weight: normal;
   letter-spacing: 0.02em;
   color: var(--icon-color-dark);
