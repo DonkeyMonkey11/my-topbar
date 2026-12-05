@@ -3,8 +3,12 @@
   "name": "my-topbar",
   "version": "0.0.0",
   "description": "A basic widget pack for testing and development.",
-  "tags": ["topbar"],
-  "previewImages": ["./resources/preview-image-1.png"],
+  "tags": [
+    "topbar"
+  ],
+  "previewImages": [
+    "./resources/preview-image-1.png"
+  ],
   "repositoryUrl": "",
   "widgets": [
     {
@@ -15,9 +19,12 @@
       "focused": false,
       "resizable": false,
       "transparent": true,
-      "includeFiles": ["*.html", "*.css"],
+      "includeFiles": [
+        "*.html",
+        "*.css"
+      ],
       "caching": {
-        "defaultDuration": 604800,
+        "defaultDuration": 0,
         "rules": []
       },
       "privileges": {
@@ -50,9 +57,13 @@
       "focused": false,
       "resizable": true,
       "transparent": true,
-      "includeFiles": ["*.html", "*.css", "*.png"],
+      "includeFiles": [
+        "*.html",
+        "*.css",
+        "*.png"
+      ],
       "caching": {
-        "defaultDuration": 604800,
+        "defaultDuration": 0,
         "rules": [
           {
             "urlRegex": "^http://(localhost|127\\.0\\.0\\.1):6128/",
@@ -90,7 +101,10 @@
       "focused": true,
       "resizable": false,
       "transparent": true,
-      "includeFiles": ["*.html", "*.css"],
+      "includeFiles": [
+        "*.html",
+        "*.css"
+      ],
       "caching": {
         "defaultDuration": 604800,
         "rules": []
@@ -125,7 +139,10 @@
       "focused": true,
       "resizable": false,
       "transparent": true,
-      "includeFiles": ["*.html", "*.css"],
+      "includeFiles": [
+        "*.html",
+        "*.css"
+      ],
       "caching": {
         "defaultDuration": 604800,
         "rules": []
@@ -160,7 +177,10 @@
       "focused": true,
       "resizable": false,
       "transparent": true,
-      "includeFiles": ["*.html", "*.css"],
+      "includeFiles": [
+        "*.html",
+        "*.css"
+      ],
       "caching": {
         "defaultDuration": 604800,
         "rules": []
@@ -195,7 +215,10 @@
       "focused": true,
       "resizable": false,
       "transparent": false,
-      "includeFiles": ["*.html", "*.css"],
+      "includeFiles": [
+        "*.html",
+        "*.css"
+      ],
       "caching": {
         "defaultDuration": 0,
         "rules": []
@@ -230,9 +253,12 @@
       "focused": false,
       "resizable": true,
       "transparent": true,
-      "includeFiles": ["*.html", "*.css"],
+      "includeFiles": [
+        "*.html",
+        "*.css"
+      ],
       "caching": {
-        "defaultDuration": 604800,
+        "defaultDuration": 0,
         "rules": []
       },
       "privileges": {
