@@ -1147,6 +1147,12 @@ body,
   gap: 10px;
 }
 
+/* Separa visualmente cada bloco (texto, escala, resolução). */
+.mon-section + .mon-section {
+  padding-top: 16px;
+  border-top: 1px solid rgba(205 214 244 / 9%);
+}
+
 .mon-label {
   display: flex;
   align-items: baseline;
@@ -1269,7 +1275,11 @@ body,
 }
 
 .mon-note {
-  font-size: 10.5px;
+  font-size: 10px;
   line-height: 1.5;
-  color: rgba(205 214 244 / 55%);
+  color: rgba(205 214 244 / 45%);
+}
+
+.mon-card .mon-wide {
+  margin-top: 2px;
 }

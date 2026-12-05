@@ -26,13 +26,6 @@
 
       <div class="mon-section">
         <div class="mon-label">
-          <span>Escala</span>
-          <span class="mon-value" id="sc-value">—</span>
-        </div>
-      </div>
-
-      <div class="mon-section">
-        <div class="mon-label">
           <span>Resolução</span>
           <span class="mon-value" id="res-value">—</span>
         </div>
@@ -95,10 +88,10 @@
         $('m-name').textContent = mon.name;
         const parts = [`${fmt(mon.width)}×${fmt(mon.height)}`, `${mon.hz} Hz`];
         if (mon.ppi) parts.push(`${mon.ppi} ppi`);
+        if (mon.scale) parts.push(`escala ${mon.scale}%`);
         $('m-meta').textContent = parts.join(' · ');
 
         $('res-value').textContent = `${mon.width}×${mon.height}`;
-        $('sc-value').textContent = mon.scale ? `${mon.scale}%` : '—';
 
         const list = presets(mon);
         const alternatives = list.filter((p) => !(p.width === mon.width && p.height === mon.height));
