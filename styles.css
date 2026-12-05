@@ -1147,9 +1147,9 @@ body,
   gap: 10px;
 }
 
-/* Espaço entre os blocos, sem linha divisória. */
+/* Mesmo respiro que existia com a linha divisória, sem a linha. */
 .mon-section + .mon-section {
-  padding-top: 4px;
+  padding-top: 16px;
 }
 
 .mon-label {
