@@ -18,13 +18,13 @@ For use with [Komorebi](https://github.com/LGUG2Z/komorebi).
 
 ## Popup de monitor (ícone entre o sino e o desligar)
 
-Mostra nome do monitor, resolução, taxa de atualização e PPI; permite trocar o
-tamanho do texto do Windows e a resolução.
+Mostra marca/modelo, resolução, taxa de atualização e PPI; permite trocar o
+tamanho do texto da barra (9-16px) e a resolução.
 
 - `scripts\monitor.ps1` lê os monitores (EnumDisplayDevices/EnumDisplaySettings,
   PPI via EDID do WMI) e aplica resolução / TextScaleFactor.
 - `scripts\monitor-server.js` expõe isso em `http://127.0.0.1:6129`
-  (`/monitors`, `/resolution`, `/textsize`); é iniciado por
+  (`/monitors`, `/resolution`, `/barsize`); é iniciado por
   `zebar-ensure-running.ps1`.
 - `monitor-popup.html` é o painel; `scripts\open-monitor.ps1` abre e traz para
   a frente (via `scripts\popup-front.ps1`).

@@ -8,6 +8,8 @@ const { execFile } = require('child_process');
 const PORT = 6129;
 const PS1 = path.join(__dirname, 'monitor.ps1');
 const LOG = path.join(__dirname, 'monitor-server.log');
+const BAR_SIZE_FILE = path.join(__dirname, '..', 'generated', 'bar-text.json');
+const DEFAULT_BAR_PX = 10;
 
 let cachedInfo = null;
 let cachedAt = 0;
@@ -39,6 +41,21 @@ async function getInfo(force) {
   cachedInfo = JSON.parse(raw);
   cachedAt = now;
   return cachedInfo;
+}
+
+
+function readBarSize() {
+  try {
+    const d = JSON.parse(fs.readFileSync(BAR_SIZE_FILE, 'utf8'));
+    const px = Number(d.px);
+    if (Number.isFinite(px)) return Math.min(16, Math.max(9, px));
+  } catch {}
+  return DEFAULT_BAR_PX;
+}
+
+function writeBarSize(px) {
+  fs.mkdirSync(path.dirname(BAR_SIZE_FILE), { recursive: true });
+  fs.writeFileSync(BAR_SIZE_FILE, JSON.stringify({ px }) + '\n', 'utf8');
 }
 
 function send(res, code, body) {
@@ -103,6 +120,20 @@ const server = http.createServer(async (req, res) => {
       log(`textsize ${pct} -> ${out}`);
       cachedInfo = null;
       return send(res, 200, JSON.parse(out));
+    }
+
+    if (req.method === 'GET' && url.pathname === '/barsize') {
+      return send(res, 200, { px: readBarSize() });
+    }
+
+    if (req.method === 'POST' && url.pathname === '/barsize') {
+      const b = await readBody(req);
+      const px = Number(b.px);
+      if (!Number.isFinite(px)) return send(res, 400, { ok: false, error: 'px obrigatório' });
+      const value = Math.min(16, Math.max(9, Math.round(px)));
+      writeBarSize(value);
+      log(`barsize ${value}px`);
+      return send(res, 200, { ok: true, px: value });
     }
 
     return send(res, 404, { ok: false, error: 'rota desconhecida' });

@@ -154,6 +154,27 @@
           return () => { clearInterval(timer); ws?.close(); };
         }, []);
 
+        // Tamanho do texto da barra, definido no popup de monitor (9-16px).
+        useEffect(() => {
+          let alive = true;
+          function apply(px) {
+            if (!alive) return;
+            const v = Number(px);
+            if (Number.isFinite(v) && v >= 9 && v <= 16) {
+              document.documentElement.style.setProperty('--text-size', `${v}px`);
+            }
+          }
+          function load() {
+            fetch('http://localhost:6129/barsize')
+              .then(r => r.json())
+              .then(d => apply(d.px))
+              .catch(() => {});
+          }
+          load();
+          const id = setInterval(load, 4000);
+          return () => { alive = false; clearInterval(id); };
+        }, []);
+
         // Abas do navegador (URL + titulo) via tab-info-server (CDP do Brave).
         useEffect(() => {
           let cancelled = false;

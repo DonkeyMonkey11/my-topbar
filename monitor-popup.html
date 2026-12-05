@@ -19,9 +19,9 @@
       <div class="mon-section">
         <div class="mon-label">
           <span>Tamanho do texto</span>
-          <span class="mon-value" id="ts-value">100%</span>
+          <span class="mon-value" id="ts-value">10px</span>
         </div>
-        <input class="mon-slider" id="ts-slider" type="range" min="100" max="225" step="5" value="100" />
+        <input class="mon-slider" id="ts-slider" type="range" min="9" max="16" step="1" value="10" />
       </div>
 
       <div class="mon-section">
@@ -115,14 +115,21 @@
         }
 
         const slider = $('ts-slider');
-        slider.value = info.textScale || 100;
-        $('ts-value').textContent = `${info.textScale || 100}%`;
+        const px = Number(info.barTextPx) || 10;
+        slider.value = px;
+        $('ts-value').textContent = `${px}px`;
+        updateSliderFill(slider);
       }
 
       async function refresh(force) {
         try {
-          const r = await fetch(`${API}/monitors${force ? '?refresh=1' : ''}`, { cache: 'no-store' });
-          render(await r.json());
+          const [rm, rb] = await Promise.all([
+            fetch(`${API}/monitors${force ? '?refresh=1' : ''}`, { cache: 'no-store' }),
+            fetch(`${API}/barsize`, { cache: 'no-store' }),
+          ]);
+          const info = await rm.json();
+          try { info.barTextPx = (await rb.json()).px; } catch {}
+          render(info);
         } catch (e) {
           $('foot').textContent = 'Servidor de monitor offline';
         }
@@ -145,25 +152,33 @@
         }
       }
 
+      function updateSliderFill(el) {
+        const min = Number(el.min);
+        const max = Number(el.max);
+        const pct = ((Number(el.value) - min) / (max - min)) * 100;
+        el.style.setProperty('--pct', `${pct}%`);
+      }
+
       $('ts-slider').addEventListener('input', (e) => {
-        $('ts-value').textContent = `${e.target.value}%`;
+        $('ts-value').textContent = `${e.target.value}px`;
+        updateSliderFill(e.target);
       });
 
       $('ts-slider').addEventListener('change', (e) => {
-        const percent = Number(e.target.value);
+        const px = Number(e.target.value);
         clearTimeout(saveTimer);
         saveTimer = setTimeout(async () => {
           try {
-            await fetch(`${API}/textsize`, {
+            await fetch(`${API}/barsize`, {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ percent }),
+              body: JSON.stringify({ px }),
             });
-            $('foot').textContent = 'Tamanho do texto aplicado (alguns apps só após reabrir)';
+            $('foot').textContent = 'Tamanho da barra aplicado';
           } catch {
-            $('foot').textContent = 'Falhou ao aplicar o tamanho do texto';
+            $('foot').textContent = 'Falhou ao aplicar o tamanho da barra';
           }
-        }, 400);
+        }, 250);
       });
 
       refresh(false);
