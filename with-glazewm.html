@@ -730,9 +730,7 @@
               <div
                 className="monitor"
                 title="Monitor — resolução e tamanho do texto"
-                onClick={() => {
-                  output.glazewm?.runCommand('shell-exec powershell -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File C:\\Users\\Rodrigo\\.glzr\\zebar\\my-topbar\\scripts\\open-monitor.ps1');
-                }}
+                onClick={() => zebar.startWidgetPreset('monitor-popup', 'default')}
                 style={{ cursor: 'pointer' }}
               >
                 <i className="nf nf-md-monitor"></i>
