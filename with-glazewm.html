@@ -458,12 +458,19 @@
         return (
           <div className="app">
             <div className="left">
-              <i
-                className="pacman nf nf-md-pac_man"
-                title="Configurações"
-                onClick={() => output.glazewm?.runCommand('shell-exec ms-settings:')}
-                style={{ cursor: 'pointer' }}
-              ></i>
+              <button
+                type="button"
+                className="terminal-settings"
+                title="Terminal  |  Shift+Clique = Admin"
+                aria-label="Terminal"
+                onClick={(e) => {
+                  if (e.shiftKey) {
+                    output.glazewm?.runCommand('shell-exec wt.exe -p "PowerShell (Admin)"');
+                  } else {
+                    output.glazewm?.runCommand('shell-exec wt.exe -p PowerShell');
+                  }
+                }}
+              >&gt;_</button>
               {output.glazewm && (() => {
                 const allWorkspaces = output.glazewm.currentWorkspaces;
                 // 5 workspaces fixos (estilo Omarchy) + extras dinâmicos (6, 7, 8...).
@@ -518,7 +525,7 @@
                       className={`visualizer ${session.isPlaying ? 'playing' : 'paused'}`}
                       style={{ '--viz-color': getVisualizerColor(session.sessionId) }}
                     >
-                      <span></span><span></span><span></span><span></span>
+                      <span></span><span></span><span></span><span></span><span></span><span></span>
                     </div>
                     <span className="media-text">
                       {session.title}
