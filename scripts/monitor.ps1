@@ -152,6 +152,35 @@ function Get-Scale($dm) {
   } catch { return $null }
 }
 
+function Get-MonitorIdentity([string]$MonitorDeviceId) {
+  # Marca e modelo vêm do EDID (WmiMonitorID); o DeviceString do Windows
+  # costuma trazer só o nome do conector.
+  $brandMap = @{
+    'SAM'='Samsung'; 'DEL'='Dell'; 'GSM'='LG'; 'ACR'='Acer'; 'AUS'='ASUS';
+    'HWP'='HP'; 'HPN'='HP'; 'LEN'='Lenovo'; 'BNQ'='BenQ'; 'MSI'='MSI';
+    'PHI'='Philips'; 'VSC'='ViewSonic'; 'GBT'='Gigabyte'; 'IVM'='iiyama';
+    'SCE'='Sony'; 'APP'='Apple'; 'AAP'='Apple'; 'BOE'='BOE'; 'GIG'='Gigabyte'
+  }
+  $out = [pscustomobject]@{ brand = ''; model = ''; serial = '' }
+  try {
+    $ids = Get-CimInstance -Namespace root\wmi -ClassName WmiMonitorID -ErrorAction Stop
+    $code = ''
+    if ($MonitorDeviceId) {
+      $parts = $MonitorDeviceId -split '\\'
+      if ($parts.Count -gt 1) { $code = $parts[1] }
+    }
+    $sel = $null
+    if ($code) { $sel = $ids | Where-Object { $_.InstanceName -like "*$code*" } | Select-Object -First 1 }
+    if (-not $sel) { $sel = $ids | Select-Object -First 1 }
+
+    $man = -join [char[]](@($sel.ManufacturerName) | Where-Object { $_ -ne 0 })
+    $out.brand = if ($brandMap.ContainsKey($man)) { $brandMap[$man] } else { $man }
+    $out.model = (-join [char[]](@($sel.UserFriendlyName) | Where-Object { $_ -ne 0 })).Trim()
+    $out.serial = (-join [char[]](@($sel.SerialNumberID) | Where-Object { $_ -ne 0 })).Trim()
+  } catch {}
+  return $out
+}
+
 function Get-Monitors {
   $list = @()
   $i = 0
@@ -171,6 +200,10 @@ function Get-Monitors {
       $friendly = $mon.DeviceString
     }
     $friendly = ($friendly -replace '_', ' ' -replace '\s*\((DP|HDMI|DVI|VGA)[^)]*\)\s*$', '').Trim()
+    $identity = Get-MonitorIdentity $mon.DeviceID
+    if ($identity.model) {
+      $friendly = if ($identity.brand) { "$($identity.brand) $($identity.model)" } else { $identity.model }
+    }
 
     # Modos disponíveis (agrupados por resolução, maior taxa de atualização)
     $modes = @{}
