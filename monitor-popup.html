@@ -26,6 +26,13 @@
 
       <div class="mon-section">
         <div class="mon-label">
+          <span>Escala</span>
+          <span class="mon-value" id="sc-value">—</span>
+        </div>
+      </div>
+
+      <div class="mon-section">
+        <div class="mon-label">
           <span>Resolução</span>
           <span class="mon-value" id="res-value">—</span>
         </div>
@@ -48,8 +55,14 @@
       let current = null;
       let saveTimer = null;
 
+      // O zOrder do zpack nem sempre pega no Windows; reforça por alguns segundos.
       try {
-        zebar.currentWidget().setZOrder('top_most');
+        let tries = 0;
+        const bringToFront = () => {
+          try { zebar.currentWidget().setZOrder('top_most'); } catch {}
+          if (++tries < 8) setTimeout(bringToFront, 600);
+        };
+        bringToFront();
       } catch {}
 
       $('close').addEventListener('click', () => zebar.currentWidget().close());
@@ -88,10 +101,11 @@
         $('m-name').textContent = mon.name;
         const parts = [`${fmt(mon.width)}×${fmt(mon.height)}`, `${mon.hz} Hz`];
         if (mon.ppi) parts.push(`${mon.ppi} ppi`);
-        if (mon.scale) parts.push(`escala ${mon.scale}%`);
+
         $('m-meta').textContent = parts.join(' · ');
 
         $('res-value').textContent = `${mon.width}×${mon.height}`;
+        $('sc-value').textContent = mon.scale ? `${mon.scale}%` : '—';
 
         const list = presets(mon);
         const alternatives = list.filter((p) => !(p.width === mon.width && p.height === mon.height));

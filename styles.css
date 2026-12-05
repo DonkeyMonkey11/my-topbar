@@ -1147,10 +1147,9 @@ body,
   gap: 10px;
 }
 
-/* Separa visualmente cada bloco (texto, escala, resolução). */
+/* Espaço entre os blocos, sem linha divisória. */
 .mon-section + .mon-section {
-  padding-top: 16px;
-  border-top: 1px solid rgba(205 214 244 / 9%);
+  padding-top: 4px;
 }
 
 .mon-label {
