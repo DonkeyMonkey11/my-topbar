@@ -1248,3 +1248,22 @@ body,
   letter-spacing: 0.06em;
   color: rgba(205 214 244 / 35%);
 }
+
+/* Ícone de monitor: mesmo alinhamento e tamanho dos demais ícones da direita. */
+.monitor {
+  display: flex;
+  align-items: center;
+  height: 100%;
+  color: var(--icon-color-dark);
+}
+
+.monitor i {
+  font-size: calc(var(--icon-size) * 1.15);
+  line-height: 1;
+  color: var(--icon-color-dark);
+  margin-right: 0;
+}
+
+.monitor:hover i {
+  color: #cdd6f4;
+}
