@@ -1,4 +1,4 @@
-# zebar-ensure-running.ps1
+﻿# zebar-ensure-running.ps1
 # Substitui a logica antiga de "matar tudo (zebar + TODO node.exe) e reiniciar" que rodava
 # em varias tarefas agendadas simultaneas (ZebarOnUnlock, ZebarWatchdog, ZebarHealthWatcher,
 # ZebarDailyRestart), causando condicoes de corrida e derrubando processos Node.js
@@ -56,6 +56,16 @@ try {
     if (-not $tabRunning) {
         Write-Log "tab-info-server.js nao encontrado - iniciando"
         Start-Process 'C:\Program Files\nodejs\node.exe' -ArgumentList "`"$tabJs`"" -WindowStyle Hidden
+    }
+
+    $monJs = Join-Path $scriptDir 'monitor-server.js'
+
+    # 4) monitor-server.js (node, porta 6129) - dados do popup de monitor
+    $monRunning = Get-CimInstance Win32_Process -Filter "Name='node.exe'" |
+        Where-Object { $_.CommandLine -like "*$monJs*" }
+    if (-not $monRunning) {
+        Write-Log "monitor-server.js nao encontrado - iniciando"
+        Start-Process 'C:\Program Files\nodejs\node.exe' -ArgumentList "`"$monJs`"" -WindowStyle Hidden
     }
 }
 finally {

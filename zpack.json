@@ -188,6 +188,41 @@
       ]
     },
     {
+      "name": "monitor-popup",
+      "htmlPath": "./monitor-popup.html",
+      "zOrder": "top_most",
+      "shownInTaskbar": false,
+      "focused": true,
+      "resizable": false,
+      "transparent": false,
+      "includeFiles": ["*.html", "*.css"],
+      "caching": {
+        "defaultDuration": 0,
+        "rules": []
+      },
+      "privileges": {
+        "shellCommands": []
+      },
+      "presets": [
+        {
+          "name": "default",
+          "anchor": "top_right",
+          "offsetX": "0px",
+          "offsetY": "44px",
+          "width": "460px",
+          "height": "380px",
+          "monitorSelection": {
+            "type": "primary"
+          },
+          "dockToEdge": {
+            "enabled": false,
+            "edge": null,
+            "windowMargin": "0px"
+          }
+        }
+      ]
+    },
+    {
       "name": "with-komorebi",
       "htmlPath": "./with-komorebi.html",
       "zOrder": "normal",

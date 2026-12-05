@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="stylesheet" type="text/css" href="./styles.css?v=140" />
+  </head>
+  <body class="mon-body">
+    <div class="mon-card">
+      <div class="mon-header">
+        <div class="mon-glyph"><i class="nf nf-md-monitor"></i></div>
+        <div class="mon-titles">
+          <div class="mon-name" id="m-name">Monitor</div>
+          <div class="mon-meta" id="m-meta">—</div>
+        </div>
+        <button class="mon-close" id="close" title="Fechar" aria-label="Fechar">&times;</button>
+      </div>
+
+      <div class="mon-section">
+        <div class="mon-label">
+          <span>Tamanho do texto</span>
+          <span class="mon-value" id="ts-value">100%</span>
+        </div>
+        <input class="mon-slider" id="ts-slider" type="range" min="100" max="225" step="5" value="100" />
+      </div>
+
+      <div class="mon-section">
+        <div class="mon-label">
+          <span>Escala</span>
+          <span class="mon-value" id="sc-value">—</span>
+        </div>
+        <button class="mon-wide" id="sc-open">Alterar em Configurações de vídeo</button>
+      </div>
+
+      <div class="mon-section">
+        <div class="mon-label">
+          <span>Resolução</span>
+          <span class="mon-value" id="res-value">—</span>
+        </div>
+        <div class="mon-modes" id="res-buttons"></div>
+      </div>
+
+      <div class="mon-foot" id="foot">Esc fecha</div>
+    </div>
+
+    <script type="module">
+      import * as zebar from 'https://esm.sh/zebar@3.3.1';
+
+      const API = 'http://localhost:6129';
+      const providers = zebar.createProviderGroup({ glazewm: { type: 'glazewm' } });
+
+      const $ = (id) => document.getElementById(id);
+      const fmt = (n) => String(n);
+      let current = null;
+      let saveTimer = null;
+
+      try {
+        zebar.currentWidget().setZOrder('top_most');
+      } catch {}
+
+      $('close').addEventListener('click', () => zebar.currentWidget().close());
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') zebar.currentWidget().close();
+      });
+
+      $('sc-open').addEventListener('click', () => {
+        providers.outputMap.glazewm?.runCommand('shell-exec ms-settings:display');
+      });
+
+      function presets(mon) {
+        const aspect = mon.width / mon.height;
+        const out = [];
+        for (const targetH of [1080, 1440, 2160]) {
+          const mode = mon.modes
+            .filter((m) => Math.abs(m.height - targetH) <= 8 && Math.abs(m.width / m.height - aspect) / aspect < 0.02)
+            .sort((a, b) => b.width - a.width)[0];
+          if (mode) out.push({ label: `${targetH}p`, ...mode });
+        }
+        return out;
+      }
+
+      function render(info) {
+        current = info;
+        const mon = info.monitors.find((m) => m.primary) || info.monitors[0];
+        if (!mon) {
+          $('m-name').textContent = 'Nenhum monitor ativo';
+          return;
+        }
+        $('m-name').textContent = mon.name;
+        const parts = [`${fmt(mon.width)}×${fmt(mon.height)}`, `${mon.hz} Hz`];
+        if (mon.ppi) parts.push(`${mon.ppi} ppi`);
+        $('m-meta').textContent = parts.join(' · ');
+
+        $('res-value').textContent = `${mon.width}×${mon.height}`;
+        $('sc-value').textContent = mon.scale ? `${mon.scale}%` : '—';
+
+        const list = presets(mon);
+        $('res-buttons').innerHTML =
+          list.length
+            ? list
+                .map((p) => {
+                  const active = p.width === mon.width && p.height === mon.height;
+                  return `<button class="mon-mode ${active ? 'active' : ''}" data-w="${p.width}" data-h="${p.height}">${p.label}</button>`;
+                })
+                .join('')
+            : '<button class="mon-wide" disabled>Modos não disponíveis</button>';
+
+        for (const btn of document.querySelectorAll('.mon-mode')) {
+          btn.addEventListener('click', () => {
+            const w = Number(btn.dataset.w);
+            const h = Number(btn.dataset.h);
+            if (w === mon.width && h === mon.height) return;
+            applyResolution(mon.device, w, h);
+          });
+        }
+
+        const slider = $('ts-slider');
+        slider.value = info.textScale || 100;
+        $('ts-value').textContent = `${info.textScale || 100}%`;
+      }
+
+      async function refresh(force) {
+        try {
+          const r = await fetch(`${API}/monitors${force ? '?refresh=1' : ''}`, { cache: 'no-store' });
+          render(await r.json());
+        } catch (e) {
+          $('foot').textContent = 'Servidor de monitor offline';
+        }
+      }
+
+      async function applyResolution(device, width, height) {
+        $('foot').textContent = 'Aplicando…';
+        try {
+          const r = await fetch(`${API}/resolution`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ device, width, height }),
+          });
+          const out = await r.json();
+          if (!out.ok) throw new Error(out.error || `código ${out.code}`);
+          $('foot').textContent = 'Resolução alterada';
+          setTimeout(() => refresh(true), 1500);
+        } catch (e) {
+          $('foot').textContent = `Falhou: ${e.message}`;
+        }
+      }
+
+      $('ts-slider').addEventListener('input', (e) => {
+        $('ts-value').textContent = `${e.target.value}%`;
+      });
+
+      $('ts-slider').addEventListener('change', (e) => {
+        const percent = Number(e.target.value);
+        clearTimeout(saveTimer);
+        saveTimer = setTimeout(async () => {
+          try {
+            await fetch(`${API}/textsize`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ percent }),
+            });
+            $('foot').textContent = 'Tamanho do texto aplicado (alguns apps só após reabrir)';
+          } catch {
+            $('foot').textContent = 'Falhou ao aplicar o tamanho do texto';
+          }
+        }, 400);
+      });
+
+      refresh(false);
+      setInterval(() => refresh(false), 30000);
+    </script>
+  </body>
+</html>
