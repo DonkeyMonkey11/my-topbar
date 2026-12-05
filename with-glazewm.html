@@ -161,7 +161,7 @@
             if (!alive) return;
             const v = Number(px);
             if (Number.isFinite(v) && v >= 9 && v <= 16) {
-              document.documentElement.style.setProperty('--text-size', `${v}px`);
+              document.body.style.setProperty('--text-size', `${v}px`);
             }
           }
           function load() {
