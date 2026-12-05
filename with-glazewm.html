@@ -526,7 +526,7 @@
                         title={windows.map(w => w.title || w.processName).filter(Boolean).join(' · ') || label}
                         key={workspace.name}
                       >
-                        {!workspace.hasFocus && <span className="ws-num">{workspace.name}</span>}
+                        <span className="ws-num">{workspace.name}</span>
                       </button>
                     );
                   })}
