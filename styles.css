@@ -1267,3 +1267,9 @@ body,
 .monitor:hover i {
   color: #cdd6f4;
 }
+
+.mon-note {
+  font-size: 10.5px;
+  line-height: 1.5;
+  color: rgba(205 214 244 / 55%);
+}

@@ -67,12 +67,17 @@
         providers.outputMap.glazewm?.runCommand('shell-exec ms-settings:display');
       });
 
+      // Só oferece modos com a mesma proporção E densidade parecida (>=95% da
+      // largura atual). Sem isso, baixar a resolução no Windows mantém a escala
+      // de 150% e a interface "explode" de tamanho.
       function presets(mon) {
         const aspect = mon.width / mon.height;
         const out = [];
         for (const targetH of [1080, 1440, 2160]) {
           const mode = mon.modes
-            .filter((m) => Math.abs(m.height - targetH) <= 8 && Math.abs(m.width / m.height - aspect) / aspect < 0.02)
+            .filter((m) => Math.abs(m.width / m.height - aspect) / aspect < 0.02)
+            .filter((m) => Math.abs(m.height - targetH) <= 8)
+            .filter((m) => m.width >= mon.width * 0.95)
             .sort((a, b) => b.width - a.width)[0];
           if (mode) out.push({ label: `${targetH}p`, ...mode });
         }
@@ -95,15 +100,20 @@
         $('sc-value').textContent = mon.scale ? `${mon.scale}%` : '—';
 
         const list = presets(mon);
-        $('res-buttons').innerHTML =
-          list.length
-            ? list
-                .map((p) => {
-                  const active = p.width === mon.width && p.height === mon.height;
-                  return `<button class="mon-mode ${active ? 'active' : ''}" data-w="${p.width}" data-h="${p.height}">${p.label}</button>`;
-                })
-                .join('')
-            : '<button class="mon-wide" disabled>Modos não disponíveis</button>';
+        const alternatives = list.filter((p) => !(p.width === mon.width && p.height === mon.height));
+        if (!alternatives.length) {
+          $('res-buttons').innerHTML =
+            '<div class="mon-note">Já está no modo nativo. Baixar a resolução deixaria a interface maior, porque o Windows mantém a escala de ' +
+            (mon.scale ? mon.scale + '%' : 'exibição') +
+            '.</div>';
+        } else {
+          $('res-buttons').innerHTML = list
+            .map((p) => {
+              const active = p.width === mon.width && p.height === mon.height;
+              return `<button class="mon-mode ${active ? 'active' : ''}" data-w="${p.width}" data-h="${p.height}" title="${p.width}×${p.height} a ${p.hz} Hz">${p.label}</button>`;
+            })
+            .join('');
+        }
 
         for (const btn of document.querySelectorAll('.mon-mode')) {
           btn.addEventListener('click', () => {
