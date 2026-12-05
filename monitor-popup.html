@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <link rel="stylesheet" type="text/css" href="./styles.css?v=140" />
+    <link rel="stylesheet" type="text/css" href="./styles.css?v=141" />
   </head>
   <body class="mon-body">
     <div class="mon-card">
@@ -37,6 +37,19 @@
           <span class="mon-value" id="res-value">—</span>
         </div>
         <div class="mon-modes" id="res-buttons"></div>
+      </div>
+
+      <div class="mon-section">
+        <div class="mon-label">
+          <span>HDR</span>
+          <span class="mon-value" id="hdr-state">—</span>
+        </div>
+        <div class="mon-hdr">
+          <button class="mon-switch" id="hdr-toggle" role="switch" aria-checked="false" title="Ligar ou desligar o HDR">
+            <span class="mon-switch-knob"></span>
+          </button>
+          <span class="mon-hdr-text" id="hdr-text">Usar HDR nesta tela</span>
+        </div>
       </div>
 
       <button class="mon-wide" id="sc-open">Alterar em Configurações de vídeo</button>
@@ -107,6 +120,8 @@
         $('res-value').textContent = `${mon.width}×${mon.height}`;
         $('sc-value').textContent = mon.scale ? `${mon.scale}%` : '—';
 
+        renderHdr(info.hdr);
+
         const list = presets(mon);
         const alternatives = list.filter((p) => !(p.width === mon.width && p.height === mon.height));
         if (!alternatives.length) {
@@ -132,7 +147,49 @@
           });
         }
 
-        const slider = $('ts-slider');
+      function renderHdr(hdr) {
+        const sw = $('hdr-toggle');
+        const sup = !!(hdr && hdr.supported);
+        const on = !!(hdr && hdr.enabled);
+        sw.disabled = !sup;
+        sw.setAttribute('aria-checked', on ? 'true' : 'false');
+        sw.classList.toggle('on', on);
+        $('hdr-state').textContent = !sup
+          ? 'Não suportado'
+          : on
+            ? `Ligado${hdr.bits ? ` · ${hdr.bits} bits` : ''}`
+            : 'Desligado';
+        $('hdr-text').textContent = sup
+          ? on
+            ? 'HDR ativo nesta tela'
+            : 'Usar HDR nesta tela'
+          : 'Esta tela não reporta HDR';
+      }
+
+      $('hdr-toggle').addEventListener('click', async () => {
+        const hdr = current?.hdr;
+        if (!hdr || !hdr.supported) return;
+        const want = !hdr.enabled;
+        const sw = $('hdr-toggle');
+        sw.disabled = true;
+        $('foot').textContent = want ? 'Ligando HDR…' : 'Desligando HDR…';
+        try {
+          const r = await fetch(`${API}/hdr`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ on: want }),
+          });
+          const out = await r.json();
+          if (!out.ok) throw new Error(out.error || `código ${out.code}`);
+          $('foot').textContent = out.enabled ? 'HDR ligado' : 'HDR desligado';
+          await refresh(true);
+        } catch (e) {
+          $('foot').textContent = `Falhou: ${e.message}`;
+          sw.disabled = false;
+        }
+      });
+
+      const slider = $('ts-slider');
         const px = Number(info.barTextPx) || 10;
         slider.value = px;
         $('ts-value').textContent = `${px}px`;

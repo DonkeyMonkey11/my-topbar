@@ -1282,3 +1282,57 @@ body,
 .mon-card .mon-wide {
   margin-top: 16px;
 }
+
+/* Interruptor de HDR */
+.mon-hdr {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.mon-switch {
+  flex: 0 0 auto;
+  width: 38px;
+  height: 20px;
+  padding: 2px;
+  border-radius: 999px;
+  border: 1px solid rgba(205 214 244 / 16%);
+  background: rgba(205 214 244 / 8%);
+  cursor: pointer;
+  transition: all 0.18s ease;
+}
+
+.mon-switch-knob {
+  display: block;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: rgba(205 214 244 / 70%);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 45%);
+  transition: transform 0.18s ease, background 0.18s ease;
+}
+
+.mon-switch:hover {
+  border-color: rgba(180 190 254 / 45%);
+}
+
+.mon-switch.on {
+  background: rgba(180 190 254 / 32%);
+  border-color: rgba(180 190 254 / 60%);
+}
+
+.mon-switch.on .mon-switch-knob {
+  transform: translateX(17px);
+  background: #eef1fb;
+}
+
+.mon-switch:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.mon-hdr-text {
+  font-size: 10.5px;
+  letter-spacing: 0.02em;
+  color: rgba(205 214 244 / 55%);
+}

@@ -1,5 +1,5 @@
 // monitor-server.js — ponte local entre o popup de monitor e o Windows.
-// Porta 6129. Lê dados via monitor.ps1 e aplica resolução / tamanho de texto.
+// Porta 6129. Lê dados via monitor.ps1 e aplica resolução / tamanho de texto / HDR.
 const http = require('http');
 const path = require('path');
 const fs = require('fs');
@@ -118,6 +118,16 @@ const server = http.createServer(async (req, res) => {
       if (!Number.isFinite(pct)) return send(res, 400, { ok: false, error: 'percent obrigatório' });
       const out = await runPs(['-Action', 'textsize', '-Percent', String(pct)]);
       log(`textsize ${pct} -> ${out}`);
+      cachedInfo = null;
+      return send(res, 200, JSON.parse(out));
+    }
+
+    if (req.method === 'POST' && url.pathname === '/hdr') {
+      const b = await readBody(req);
+      const on = b.on;
+      if (on !== true && on !== false) return send(res, 400, { ok: false, error: 'on precisa ser true ou false' });
+      const out = await runPs(['-Action', 'sethdr', '-On', on ? '1' : '0']);
+      log(`hdr ${on ? 'on' : 'off'} -> ${out}`);
       cachedInfo = null;
       return send(res, 200, JSON.parse(out));
     }

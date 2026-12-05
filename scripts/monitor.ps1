@@ -6,12 +6,13 @@
   -Action textsize   -> muda o "Tamanho do texto" do Windows (-Percent)
 #>
 param(
-  [ValidateSet('info', 'setres', 'textsize')]
+  [ValidateSet('info', 'setres', 'textsize', 'sethdr')]
   [string]$Action = 'info',
   [string]$Device,
   [int]$Width,
   [int]$Height,
-  [int]$Percent
+  [int]$Percent,
+  [int]$On = -1
 )
 
 $ErrorActionPreference = 'Stop'
@@ -103,6 +104,103 @@ namespace MonitorNative {
       DEVMODE dm = new DEVMODE();
       dm.dmSize = (short)Marshal.SizeOf(typeof(DEVMODE));
       return dm;
+    }
+  }
+
+  // HDR (advanced color) via DisplayConfig. Só existe API pública por caminho
+  // ativo; com um monitor, o caminho 0 é ele.
+  [StructLayout(LayoutKind.Sequential)]
+  public struct LUID { public uint LowPart; public int HighPart; }
+
+  [StructLayout(LayoutKind.Sequential)]
+  public struct PATH_SOURCE_INFO {
+    public LUID adapterId; public uint id; public uint modeInfoIdx; public uint statusFlags;
+  }
+
+  [StructLayout(LayoutKind.Sequential)]
+  public struct RATIONAL { public uint Numerator; public uint Denominator; }
+
+  [StructLayout(LayoutKind.Sequential)]
+  public struct PATH_TARGET_INFO {
+    public LUID adapterId; public uint id; public uint modeInfoIdx; public uint outputTechnology;
+    public uint rotation; public uint scaling; public RATIONAL refreshRate; public uint scanLineOrdering;
+    public int targetAvailable; public uint statusFlags;
+  }
+
+  [StructLayout(LayoutKind.Sequential)]
+  public struct PATH_INFO { public PATH_SOURCE_INFO sourceInfo; public PATH_TARGET_INFO targetInfo; public uint pad; }
+
+  [StructLayout(LayoutKind.Sequential)]
+  public struct DEVICE_INFO_HEADER {
+    public uint type; public uint size; public LUID adapterId; public uint id;
+  }
+
+  [StructLayout(LayoutKind.Sequential)]
+  public struct GET_ADVANCED_COLOR_INFO {
+    public DEVICE_INFO_HEADER header;
+    public uint value;
+    public uint colorEncoding;
+    public uint bitsPerColor;
+    public uint reserved;
+  }
+
+  [StructLayout(LayoutKind.Sequential)]
+  public struct SET_ADVANCED_COLOR_STATE {
+    public DEVICE_INFO_HEADER header;
+    public uint value;
+  }
+
+  public static class Hdr {
+    const uint QDC_ONLY_ACTIVE_PATHS = 0x00000002;
+    const uint GET_ADVANCED_COLOR_INFO_TYPE = 9;
+    const uint SET_ADVANCED_COLOR_STATE_TYPE = 10;
+
+    [DllImport("user32.dll")] static extern int GetDisplayConfigBufferSizes(uint flags, out uint numPath, out uint numMode);
+    [DllImport("user32.dll")] static extern int QueryDisplayConfig(uint flags, ref uint numPath, [Out] PATH_INFO[] paths, ref uint numMode, [Out] byte[] modes, IntPtr currentTopologyId);
+    [DllImport("user32.dll")] static extern int DisplayConfigGetDeviceInfo(ref GET_ADVANCED_COLOR_INFO info);
+    [DllImport("user32.dll")] static extern int DisplayConfigSetDeviceInfo(ref SET_ADVANCED_COLOR_STATE info);
+
+    static PATH_INFO[] Paths() {
+      uint numPath, numMode;
+      int err = GetDisplayConfigBufferSizes(QDC_ONLY_ACTIVE_PATHS, out numPath, out numMode);
+      if (err != 0) throw new Exception("GetDisplayConfigBufferSizes: " + err);
+      var paths = new PATH_INFO[numPath];
+      var modes = new byte[numMode * 64];
+      err = QueryDisplayConfig(QDC_ONLY_ACTIVE_PATHS, ref numPath, paths, ref numMode, modes, IntPtr.Zero);
+      if (err != 0) throw new Exception("QueryDisplayConfig: " + err);
+      if (numPath < paths.Length) Array.Resize(ref paths, (int)numPath);
+      return paths;
+    }
+
+    // [suportado, ligado, bitsPorCor]
+    public static int[] State() {
+      var paths = Paths();
+      if (paths.Length == 0) return new int[] { 0, 0, 0 };
+      var p = paths[0];
+      var ac = new GET_ADVANCED_COLOR_INFO();
+      ac.header.type = GET_ADVANCED_COLOR_INFO_TYPE;
+      ac.header.size = 32u;
+      ac.header.adapterId = p.targetInfo.adapterId;
+      ac.header.id = p.targetInfo.id;
+      if (DisplayConfigGetDeviceInfo(ref ac) != 0) return new int[] { 0, 0, 0 };
+      return new int[] {
+        (ac.value & 1) != 0 ? 1 : 0,
+        (ac.value & 2) != 0 ? 1 : 0,
+        (int)ac.bitsPerColor
+      };
+    }
+
+    public static int Set(bool enable) {
+      var paths = Paths();
+      if (paths.Length == 0) return 87;
+      var p = paths[0];
+      var st = new SET_ADVANCED_COLOR_STATE();
+      st.header.type = SET_ADVANCED_COLOR_STATE_TYPE;
+      st.header.size = (uint)Marshal.SizeOf(typeof(SET_ADVANCED_COLOR_STATE));
+      st.header.adapterId = p.targetInfo.adapterId;
+      st.header.id = p.targetInfo.id;
+      st.value = enable ? 1u : 0u;
+      return DisplayConfigSetDeviceInfo(ref st);
     }
   }
 }
@@ -269,11 +367,39 @@ function Set-TextSize([int]$Pct) {
   return [pscustomobject]@{ ok = $true; textScale = $Pct }
 }
 
+function Get-HdrState {
+  try {
+    $v = [MonitorNative.Hdr]::State()
+    return [pscustomobject]@{
+      supported = ($v[0] -eq 1)
+      enabled   = ($v[1] -eq 1)
+      bits      = $v[2]
+    }
+  } catch {
+    return [pscustomobject]@{ supported = $false; enabled = $false; bits = 0 }
+  }
+}
+
+function Set-Hdr([int]$Enable) {
+  if ($Enable -ne 0 -and $Enable -ne 1) {
+    return [pscustomobject]@{ ok = $false; error = 'on precisa ser 0 ou 1' }
+  }
+  $rc = [MonitorNative.Hdr]::Set($Enable -eq 1)
+  $state = Get-HdrState
+  return [pscustomobject]@{
+    ok      = ($rc -eq 0)
+    code    = $rc
+    enabled = $state.enabled
+    bits    = $state.bits
+  }
+}
+
 switch ($Action) {
   'info' {
     $mons = Get-Monitors
     [pscustomobject]@{
       textScale = (Get-TextScale)
+      hdr       = (Get-HdrState)
       monitors  = @($mons)
     } | ConvertTo-Json -Depth 6 -Compress
   }
@@ -282,5 +408,8 @@ switch ($Action) {
   }
   'textsize' {
     (Set-TextSize $Percent) | ConvertTo-Json -Compress
+  }
+  'sethdr' {
+    (Set-Hdr $On) | ConvertTo-Json -Compress
   }
 }
