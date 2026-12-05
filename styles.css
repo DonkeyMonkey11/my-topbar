@@ -437,8 +437,8 @@ body,
 .workspaces {
   display: flex;
   align-items: center;
-  gap: 2px;
-  padding: 2px 3px;
+  gap: 9px;
+  padding: 2px 8px;
   background: rgb(255 255 255 / 5%);
   border: 1px solid rgb(255 255 255 / 7%);
   border-radius: 12px;
