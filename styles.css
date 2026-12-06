@@ -439,9 +439,8 @@ body,
   align-items: center;
   gap: 9px;
   padding: 2px 8px;
-  /* Fundo, texto e acento iguais ao Windows Terminal (Catppuccin Mocha). */
-  background: rgb(49 50 68 / 96%);
-  border: 1px solid rgb(255 255 255 / 10%);
+  background: rgb(255 255 255 / 5%);
+  border: 1px solid rgb(255 255 255 / 7%);
   border-radius: 12px;
 }
 
@@ -457,35 +456,34 @@ body,
   border: 0;
   border-radius: 4px;
   cursor: pointer;
-  transition: background 0.15s ease, color 0.15s ease;
-  font-family: 'MesloLGM Nerd Font', 'Cascadia Mono', monospace;
-  font-size: 11px;
-  color: rgb(255 255 255 / 55%);
+  transition: background 0.15s ease, color 0.15s ease, min-width 0.15s ease;
+  color: rgba(205 214 244 / 58%);
+  font-size: var(--text-size);
 
-  /* Cheio: branco do terminal; vazio: apagado; na tela atual: mauve. */
+  /* Cheio: mais contraste; vazio: apagado; na tela atual: lavanda clara. */
   &.occupied {
-    color: #ffffff;
+    color: rgba(205 214 244 / 88%);
   }
 
   &.empty {
-    color: rgb(255 255 255 / 32%);
+    color: rgba(205 214 244 / 34%);
   }
 
   &.displayed {
-    color: #cba6f7;
+    color: rgba(180 190 254 / 95%);
   }
 
   &:hover {
-    background: rgb(203 166 247 / 18%);
-    color: #ffffff;
+    background: rgba(180 190 254 / 15%);
+    color: #e6e9f5;
   }
 
-  /* Ativo: quadradinho cheio na cor do cursor do terminal, com contorno claro. */
+  /* Ativo: quadradinho cheio, sem número, com contorno claro em volta. */
   &.focused {
     min-width: 14px;
-    background: #cba6f7;
-    color: #1e1e2e;
-    box-shadow: 0 0 0 1px rgb(255 255 255 / 45%), inset 0 0 0 1px rgb(255 255 255 / 18%);
+    background: linear-gradient(180deg, #d5daff, #b4befe);
+    color: #11111b;
+    box-shadow: 0 0 0 1px rgba(214 220 255 / 65%), inset 0 0 0 1px rgba(255 255 255 / 25%);
   }
 }
 
