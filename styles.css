@@ -684,6 +684,7 @@ body,
 
 .sys-usage span {
   font-weight: normal;
+  cursor: pointer;
 }
 
 .sys-dot {
