@@ -651,7 +651,8 @@
               {(output.cpu || output.memory) && (
                 <div
                   className="sys-usage"
-                  title={`CPU: ${Math.round(output.cpu?.usage ?? 0)}% · Memória: ${Math.round(output.memory?.usage ?? 0)}%`}
+                  title={`CPU: ${Math.round(output.cpu?.usage ?? 0)}% · Memória: ${Math.round(output.memory?.usage ?? 0)}% — clique abre o Gerenciador de Tarefas`}
+                  onClick={() => output.glazewm?.runCommand('shell-exec taskmgr')}
                 >
                   {output.cpu && <span style={{ color: getUsageColor(output.cpu.usage) }}>CPU {Math.round(output.cpu.usage)}%</span>}
                   {output.cpu && output.memory && <span className="sys-dot">·</span>}
