@@ -1,12 +1,14 @@
-# Starter
+# my-topbar
 
-A basic widget pack for testing and development.
+Barra superior para Windows feita no [Zebar](https://github.com/glzr-io/zebar): relógio, mídia em reprodução, volume, uso de CPU/MEM, workspaces do GlazeWM e popups de monitor, calendário e relógio mundial. Visual com Nerd Fonts e ícones customizados.
+
+![preview](resources/preview-image-1.png)
 
 ## Widgets
 
 ### `vanilla`
 
-Plain and simple.
+Barra simples, sem integração com gerenciador de janelas.
 
 ### `with-glazewm`
 

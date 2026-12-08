@@ -1,15 +1,15 @@
 {
   "$schema": "https://github.com/glzr-io/zebar/raw/v3.0.0/resources/zpack-schema.json",
   "name": "my-topbar",
-  "version": "0.0.0",
-  "description": "A basic widget pack for testing and development.",
+  "version": "1.0.0",
+  "description": "Barra superior para Windows no Zebar: relogio, midia, volume, CPU/MEM, workspaces do GlazeWM e popups de monitor, calendario e relogio mundial.",
   "tags": [
     "topbar"
   ],
   "previewImages": [
     "./resources/preview-image-1.png"
   ],
-  "repositoryUrl": "",
+  "repositoryUrl": "https://github.com/DonkeyMonkey11/my-topbar",
   "widgets": [
     {
       "name": "vanilla",
